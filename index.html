@@ -1,0 +1,1373 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>IssueTracker — Ing Web II</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600;700&family=Sora:wght@300;400;500;600;700&display=swap" rel="stylesheet" />
+  <style>
+    /* ── Variables ─────────────────────────────────────────── */
+    :root {
+      --bg:        #0d0f14;
+      --surface:   #141720;
+      --surface2:  #1c2030;
+      --surface3:  #252a3a;
+      --border:    #2a3050;
+      --accent:    #f59e0b;
+      --accent2:   #3b82f6;
+      --danger:    #ef4444;
+      --success:   #10b981;
+      --text:      #e2e8f0;
+      --text-muted:#64748b;
+      --pending:   #64748b;
+      --progress:  #3b82f6;
+      --done:      #10b981;
+      --radius:    10px;
+      --mono:      'JetBrains Mono', monospace;
+      --sans:      'Sora', sans-serif;
+    }
+
+    /* ── Reset ─────────────────────────────────────────────── */
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: var(--sans);
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      overflow-x: hidden;
+    }
+    a { color: inherit; text-decoration: none; }
+    button { cursor: pointer; font-family: var(--sans); }
+    input, textarea, select { font-family: var(--sans); }
+
+    /* ── Views ─────────────────────────────────────────────── */
+    .view { display: none; }
+    .view.active { display: flex; }
+
+    /* ══════════════════════════════════════════════════════════
+       AUTH VIEW
+    ══════════════════════════════════════════════════════════ */
+    #view-auth {
+      min-height: 100vh;
+      align-items: center;
+      justify-content: center;
+      background: var(--bg);
+      position: relative;
+      overflow: hidden;
+    }
+    #view-auth::before {
+      content: '';
+      position: absolute;
+      width: 600px; height: 600px;
+      background: radial-gradient(circle, rgba(245,158,11,0.08) 0%, transparent 70%);
+      top: -100px; left: -100px;
+      pointer-events: none;
+    }
+    #view-auth::after {
+      content: '';
+      position: absolute;
+      width: 400px; height: 400px;
+      background: radial-gradient(circle, rgba(59,130,246,0.07) 0%, transparent 70%);
+      bottom: -50px; right: -50px;
+      pointer-events: none;
+    }
+    .auth-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 40px;
+      width: 420px;
+      position: relative;
+      z-index: 1;
+      animation: fadeUp 0.4s ease;
+    }
+    @keyframes fadeUp {
+      from { opacity: 0; transform: translateY(20px); }
+      to   { opacity: 1; transform: translateY(0); }
+    }
+    .auth-logo {
+      font-family: var(--mono);
+      font-size: 13px;
+      color: var(--accent);
+      letter-spacing: 3px;
+      text-transform: uppercase;
+      margin-bottom: 8px;
+    }
+    .auth-title {
+      font-size: 26px;
+      font-weight: 700;
+      margin-bottom: 28px;
+    }
+    .auth-tabs {
+      display: flex;
+      gap: 4px;
+      background: var(--surface2);
+      border-radius: 8px;
+      padding: 4px;
+      margin-bottom: 28px;
+    }
+    .auth-tab {
+      flex: 1;
+      padding: 8px;
+      border: none;
+      background: transparent;
+      color: var(--text-muted);
+      border-radius: 6px;
+      font-size: 14px;
+      font-weight: 500;
+      transition: all 0.2s;
+    }
+    .auth-tab.active {
+      background: var(--surface3);
+      color: var(--text);
+    }
+    .auth-form { display: none; flex-direction: column; gap: 16px; }
+    .auth-form.active { display: flex; }
+
+    /* ── Form controls ─────────────────────────────────────── */
+    .field { display: flex; flex-direction: column; gap: 6px; }
+    .field label { font-size: 13px; font-weight: 500; color: var(--text-muted); }
+    .field input, .field textarea, .field select {
+      background: var(--surface2);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 10px 14px;
+      color: var(--text);
+      font-size: 14px;
+      outline: none;
+      transition: border-color 0.2s;
+      width: 100%;
+    }
+    .field input:focus, .field textarea:focus, .field select:focus {
+      border-color: var(--accent);
+    }
+    .field textarea { resize: vertical; min-height: 80px; }
+    .field select option { background: var(--surface2); }
+
+    /* ── Buttons ───────────────────────────────────────────── */
+    .btn {
+      padding: 10px 18px;
+      border: none;
+      border-radius: 8px;
+      font-size: 14px;
+      font-weight: 600;
+      transition: all 0.2s;
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+    }
+    .btn-primary {
+      background: var(--accent);
+      color: #000;
+    }
+    .btn-primary:hover { background: #d97706; }
+    .btn-secondary {
+      background: var(--surface3);
+      color: var(--text);
+      border: 1px solid var(--border);
+    }
+    .btn-secondary:hover { background: var(--border); }
+    .btn-danger {
+      background: transparent;
+      color: var(--danger);
+      border: 1px solid var(--danger);
+    }
+    .btn-danger:hover { background: rgba(239,68,68,0.1); }
+    .btn-ghost {
+      background: transparent;
+      color: var(--text-muted);
+      border: 1px solid transparent;
+    }
+    .btn-ghost:hover { color: var(--text); border-color: var(--border); }
+    .btn-full { width: 100%; justify-content: center; }
+    .btn-sm { padding: 6px 12px; font-size: 13px; }
+    .btn:disabled { opacity: 0.5; cursor: not-allowed; }
+
+    /* ══════════════════════════════════════════════════════════
+       APP SHELL (navbar + content)
+    ══════════════════════════════════════════════════════════ */
+    #view-app {
+      flex-direction: column;
+      min-height: 100vh;
+    }
+    .navbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 28px;
+      height: 58px;
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      position: sticky;
+      top: 0;
+      z-index: 100;
+    }
+    .navbar-left { display: flex; align-items: center; gap: 20px; }
+    .nav-logo {
+      font-family: var(--mono);
+      font-size: 13px;
+      color: var(--accent);
+      letter-spacing: 2px;
+      font-weight: 700;
+    }
+    .nav-breadcrumb {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 13px;
+      color: var(--text-muted);
+    }
+    .nav-breadcrumb .sep { color: var(--border); }
+    .nav-breadcrumb .crumb-active { color: var(--text); font-weight: 500; }
+    .navbar-right { display: flex; align-items: center; gap: 12px; }
+    .user-pill {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      background: var(--surface2);
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      padding: 5px 12px 5px 5px;
+      font-size: 13px;
+    }
+    .user-avatar {
+      width: 26px; height: 26px;
+      background: var(--accent);
+      border-radius: 50%;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 11px;
+      font-weight: 700;
+      color: #000;
+    }
+    .app-content { flex: 1; padding: 32px 28px; max-width: 1200px; margin: 0 auto; width: 100%; }
+
+    /* ── Page sections ─────────────────────────────────────── */
+    .page { display: none; }
+    .page.active { display: block; }
+
+    /* ══════════════════════════════════════════════════════════
+       PROJECTS PAGE
+    ══════════════════════════════════════════════════════════ */
+    .page-header {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      margin-bottom: 28px;
+    }
+    .page-title { font-size: 22px; font-weight: 700; }
+    .page-subtitle { font-size: 13px; color: var(--text-muted); margin-top: 3px; }
+    .projects-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(290px, 1fr));
+      gap: 16px;
+    }
+    .project-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 22px;
+      cursor: pointer;
+      transition: all 0.2s;
+      position: relative;
+      overflow: hidden;
+    }
+    .project-card::before {
+      content: '';
+      position: absolute;
+      top: 0; left: 0; right: 0;
+      height: 3px;
+      background: var(--accent);
+      transform: scaleX(0);
+      transform-origin: left;
+      transition: transform 0.25s;
+    }
+    .project-card:hover { border-color: var(--accent); transform: translateY(-2px); }
+    .project-card:hover::before { transform: scaleX(1); }
+    .project-card-name { font-size: 16px; font-weight: 600; margin-bottom: 6px; }
+    .project-card-desc { font-size: 13px; color: var(--text-muted); line-height: 1.5; margin-bottom: 16px; min-height: 40px; }
+    .project-card-meta {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 12px;
+      color: var(--text-muted);
+    }
+    .project-card-actions { display: flex; gap: 6px; }
+    .project-new-card {
+      background: transparent;
+      border: 2px dashed var(--border);
+      border-radius: var(--radius);
+      padding: 22px;
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      color: var(--text-muted);
+      font-size: 14px;
+      transition: all 0.2s;
+      min-height: 140px;
+    }
+    .project-new-card:hover { border-color: var(--accent); color: var(--accent); }
+    .icon-plus { font-size: 24px; line-height: 1; }
+
+    /* ══════════════════════════════════════════════════════════
+       BOARD PAGE
+    ══════════════════════════════════════════════════════════ */
+    .board-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 24px;
+      flex-wrap: wrap;
+      gap: 12px;
+    }
+    .board-header-left { display: flex; align-items: center; gap: 14px; }
+    .back-btn {
+      background: var(--surface2);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 7px 10px;
+      color: var(--text-muted);
+      font-size: 18px;
+      line-height: 1;
+      transition: all 0.2s;
+    }
+    .back-btn:hover { color: var(--text); border-color: var(--text-muted); }
+    .board-project-name { font-size: 20px; font-weight: 700; }
+    .board-project-desc { font-size: 13px; color: var(--text-muted); }
+    .members-bar {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 12px;
+      color: var(--text-muted);
+    }
+    .member-chip {
+      background: var(--surface2);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 3px 10px;
+      font-size: 12px;
+    }
+    .kanban {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 16px;
+      align-items: start;
+    }
+    .column {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      overflow: hidden;
+    }
+    .column-header {
+      padding: 14px 16px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      border-bottom: 1px solid var(--border);
+    }
+    .column-title {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 13px;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 1px;
+    }
+    .col-dot {
+      width: 8px; height: 8px;
+      border-radius: 50%;
+    }
+    .col-dot.pending  { background: var(--pending); }
+    .col-dot.progress { background: var(--progress); }
+    .col-dot.done     { background: var(--done); }
+    .col-count {
+      background: var(--surface2);
+      border-radius: 10px;
+      padding: 2px 8px;
+      font-size: 12px;
+      font-family: var(--mono);
+    }
+    .column-body { padding: 12px; display: flex; flex-direction: column; gap: 10px; min-height: 200px; }
+    .ticket-card {
+      background: var(--surface2);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 14px;
+      cursor: pointer;
+      transition: all 0.2s;
+      animation: fadeUp 0.25s ease;
+    }
+    .ticket-card:hover { border-color: var(--accent2); transform: translateY(-1px); }
+    .ticket-card-title { font-size: 14px; font-weight: 500; margin-bottom: 8px; line-height: 1.4; }
+    .ticket-card-meta { display: flex; align-items: center; justify-content: space-between; }
+    .ticket-id {
+      font-family: var(--mono);
+      font-size: 11px;
+      color: var(--text-muted);
+    }
+    .ticket-assignee {
+      font-size: 11px;
+      color: var(--text-muted);
+      background: var(--surface3);
+      border-radius: 10px;
+      padding: 2px 8px;
+    }
+    .ticket-unassigned {
+      font-size: 11px;
+      color: var(--text-muted);
+      opacity: 0.5;
+      font-style: italic;
+    }
+    .empty-col {
+      text-align: center;
+      padding: 24px 12px;
+      color: var(--text-muted);
+      font-size: 13px;
+    }
+
+    /* ── Status badge ──────────────────────────────────────── */
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 3px 10px;
+      border-radius: 20px;
+      font-size: 12px;
+      font-weight: 500;
+    }
+    .badge-1 { background: rgba(100,116,139,0.15); color: var(--pending); }
+    .badge-2 { background: rgba(59,130,246,0.15);  color: var(--progress); }
+    .badge-3 { background: rgba(16,185,129,0.15);  color: var(--done); }
+
+    /* ══════════════════════════════════════════════════════════
+       MODALS
+    ══════════════════════════════════════════════════════════ */
+    .modal-overlay {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background: rgba(0,0,0,0.65);
+      backdrop-filter: blur(4px);
+      z-index: 500;
+      align-items: center;
+      justify-content: center;
+    }
+    .modal-overlay.open { display: flex; }
+    .modal {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      width: 520px;
+      max-width: 95vw;
+      max-height: 90vh;
+      overflow-y: auto;
+      animation: fadeUp 0.25s ease;
+    }
+    .modal-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 20px 24px;
+      border-bottom: 1px solid var(--border);
+    }
+    .modal-title { font-size: 17px; font-weight: 600; }
+    .modal-close {
+      background: none;
+      border: none;
+      color: var(--text-muted);
+      font-size: 20px;
+      line-height: 1;
+      padding: 4px;
+      transition: color 0.2s;
+    }
+    .modal-close:hover { color: var(--text); }
+    .modal-body { padding: 24px; display: flex; flex-direction: column; gap: 16px; }
+    .modal-footer {
+      padding: 16px 24px;
+      border-top: 1px solid var(--border);
+      display: flex;
+      justify-content: flex-end;
+      gap: 10px;
+    }
+
+    /* Ticket Detail modal wider */
+    .modal-wide { width: 640px; }
+    .detail-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+    .detail-item { display: flex; flex-direction: column; gap: 4px; }
+    .detail-label { font-size: 11px; color: var(--text-muted); text-transform: uppercase; letter-spacing: 1px; }
+    .detail-value { font-size: 14px; }
+    .detail-desc {
+      background: var(--surface2);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 12px;
+      font-size: 14px;
+      line-height: 1.6;
+      color: var(--text-muted);
+      white-space: pre-wrap;
+    }
+    .status-actions { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 4px; }
+
+    /* ── Members panel ─────────────────────────────────────── */
+    .members-list { display: flex; flex-direction: column; gap: 8px; }
+    .member-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      background: var(--surface2);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 10px 14px;
+      font-size: 14px;
+    }
+    .member-info { display: flex; flex-direction: column; gap: 2px; }
+    .member-email { font-size: 12px; color: var(--text-muted); }
+
+    /* ── Toast ─────────────────────────────────────────────── */
+    #toast-container {
+      position: fixed;
+      bottom: 24px;
+      right: 24px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      z-index: 9999;
+    }
+    .toast {
+      background: var(--surface2);
+      border: 1px solid var(--border);
+      border-left: 4px solid var(--accent);
+      border-radius: 8px;
+      padding: 12px 16px;
+      font-size: 14px;
+      min-width: 260px;
+      animation: slideIn 0.3s ease;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .toast.error { border-left-color: var(--danger); }
+    .toast.success { border-left-color: var(--success); }
+    @keyframes slideIn {
+      from { opacity: 0; transform: translateX(30px); }
+      to   { opacity: 1; transform: translateX(0); }
+    }
+
+    /* ── Misc ──────────────────────────────────────────────── */
+    .divider { height: 1px; background: var(--border); margin: 4px 0; }
+    .text-muted { color: var(--text-muted); font-size: 13px; }
+    .spinner {
+      width: 18px; height: 18px;
+      border: 2px solid rgba(255,255,255,0.2);
+      border-top-color: currentColor;
+      border-radius: 50%;
+      animation: spin 0.6s linear infinite;
+      display: inline-block;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+    .add-member-row { display: flex; gap: 8px; }
+    .add-member-row input { flex: 1; }
+  </style>
+</head>
+<body>
+
+<!-- ═══════════════════════ TOAST ═══════════════════════ -->
+<div id="toast-container"></div>
+
+<!-- ═══════════════════════ AUTH VIEW ═══════════════════ -->
+<div id="view-auth" class="view active">
+  <div class="auth-card">
+    <div class="auth-logo">▸ IssueTracker</div>
+    <div class="auth-title">Bienvenido de nuevo</div>
+    <div class="auth-tabs">
+      <button class="auth-tab active" onclick="switchTab('login')">Iniciar sesión</button>
+      <button class="auth-tab" onclick="switchTab('register')">Registrarse</button>
+    </div>
+
+    <!-- Login -->
+    <form class="auth-form active" id="form-login" onsubmit="handleLogin(event)">
+      <div class="field">
+        <label>Email</label>
+        <input type="email" id="login-email" placeholder="tu@email.com" required />
+      </div>
+      <div class="field">
+        <label>Contraseña</label>
+        <input type="password" id="login-pass" placeholder="••••••••" required />
+      </div>
+      <button type="submit" class="btn btn-primary btn-full" id="btn-login">Entrar</button>
+    </form>
+
+    <!-- Register -->
+    <form class="auth-form" id="form-register" onsubmit="handleRegister(event)">
+      <div class="field">
+        <label>Nombre completo</label>
+        <input type="text" id="reg-name" placeholder="Dylan Alvarez" required />
+      </div>
+      <div class="field">
+        <label>Email</label>
+        <input type="email" id="reg-email" placeholder="tu@email.com" required />
+      </div>
+      <div class="field">
+        <label>Contraseña</label>
+        <input type="password" id="reg-pass" placeholder="mínimo 6 caracteres" required />
+      </div>
+      <button type="submit" class="btn btn-primary btn-full" id="btn-register">Crear cuenta</button>
+    </form>
+  </div>
+</div>
+
+<!-- ═══════════════════════ APP VIEW ════════════════════ -->
+<div id="view-app" class="view">
+
+  <!-- Navbar -->
+  <nav class="navbar">
+    <div class="navbar-left">
+      <div class="nav-logo">▸ IssueTracker</div>
+      <div class="nav-breadcrumb" id="breadcrumb">
+        <span>Proyectos</span>
+      </div>
+    </div>
+    <div class="navbar-right">
+      <div class="user-pill">
+        <div class="user-avatar" id="user-avatar">?</div>
+        <span id="user-name">Usuario</span>
+      </div>
+      <button class="btn btn-ghost btn-sm" onclick="handleLogout()">Salir</button>
+    </div>
+  </nav>
+
+  <!-- Content -->
+  <div class="app-content">
+
+    <!-- ── PROJECTS PAGE ── -->
+    <div class="page active" id="page-projects">
+      <div class="page-header">
+        <div>
+          <div class="page-title">Mis Proyectos</div>
+          <div class="page-subtitle">Todos los proyectos a los que pertenecés</div>
+        </div>
+      </div>
+      <div class="projects-grid" id="projects-grid">
+        <div class="text-muted">Cargando proyectos...</div>
+      </div>
+    </div>
+
+    <!-- ── BOARD PAGE ── -->
+    <div class="page" id="page-board">
+      <div class="board-header">
+        <div class="board-header-left">
+          <button class="back-btn" onclick="showProjects()">←</button>
+          <div>
+            <div class="board-project-name" id="board-project-name">Proyecto</div>
+            <div class="board-project-desc" id="board-project-desc"></div>
+          </div>
+        </div>
+        <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center;">
+          <div class="members-bar" id="members-bar"></div>
+          <button class="btn btn-secondary btn-sm" onclick="openMembersModal()">👥 Miembros</button>
+          <button class="btn btn-primary btn-sm" onclick="openTicketModal()">+ Nuevo Ticket</button>
+        </div>
+      </div>
+
+      <div class="kanban">
+        <!-- Pendiente -->
+        <div class="column">
+          <div class="column-header">
+            <div class="column-title">
+              <div class="col-dot pending"></div> Pendiente
+            </div>
+            <div class="col-count" id="count-1">0</div>
+          </div>
+          <div class="column-body" id="col-1"></div>
+        </div>
+        <!-- En Progreso -->
+        <div class="column">
+          <div class="column-header">
+            <div class="column-title">
+              <div class="col-dot progress"></div> En Progreso
+            </div>
+            <div class="col-count" id="count-2">0</div>
+          </div>
+          <div class="column-body" id="col-2"></div>
+        </div>
+        <!-- Completado -->
+        <div class="column">
+          <div class="column-header">
+            <div class="column-title">
+              <div class="col-dot done"></div> Completado
+            </div>
+            <div class="col-count" id="count-3">0</div>
+          </div>
+          <div class="column-body" id="col-3"></div>
+        </div>
+      </div>
+    </div>
+
+  </div>
+</div>
+
+<!-- ═══════════════ MODAL: Proyecto ═════════════════════ -->
+<div class="modal-overlay" id="modal-project">
+  <div class="modal">
+    <div class="modal-header">
+      <div class="modal-title" id="modal-project-title">Nuevo Proyecto</div>
+      <button class="modal-close" onclick="closeModal('modal-project')">×</button>
+    </div>
+    <div class="modal-body">
+      <div class="field">
+        <label>Nombre del proyecto *</label>
+        <input type="text" id="proj-name" placeholder="Mi Proyecto" />
+      </div>
+      <div class="field">
+        <label>Descripción</label>
+        <textarea id="proj-desc" placeholder="Descripción del proyecto..."></textarea>
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-ghost" onclick="closeModal('modal-project')">Cancelar</button>
+      <button class="btn btn-primary" id="btn-save-project" onclick="saveProject()">Crear Proyecto</button>
+    </div>
+  </div>
+</div>
+
+<!-- ═══════════════ MODAL: Ticket ════════════════════════ -->
+<div class="modal-overlay" id="modal-ticket">
+  <div class="modal">
+    <div class="modal-header">
+      <div class="modal-title" id="modal-ticket-title">Nuevo Ticket</div>
+      <button class="modal-close" onclick="closeModal('modal-ticket')">×</button>
+    </div>
+    <div class="modal-body">
+      <div class="field">
+        <label>Título *</label>
+        <input type="text" id="ticket-title" placeholder="Ej: Bug en el login" />
+      </div>
+      <div class="field">
+        <label>Descripción</label>
+        <textarea id="ticket-desc" placeholder="Detalles del ticket..."></textarea>
+      </div>
+      <div class="field">
+        <label>Responsable</label>
+        <select id="ticket-assignee">
+          <option value="">— Sin asignar —</option>
+        </select>
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-danger btn-sm" id="btn-delete-ticket" style="margin-right:auto;display:none" onclick="deleteTicket()">Eliminar</button>
+      <button class="btn btn-ghost" onclick="closeModal('modal-ticket')">Cancelar</button>
+      <button class="btn btn-primary" id="btn-save-ticket" onclick="saveTicket()">Crear Ticket</button>
+    </div>
+  </div>
+</div>
+
+<!-- ═══════════════ MODAL: Detalle Ticket ═══════════════ -->
+<div class="modal-overlay" id="modal-detail">
+  <div class="modal modal-wide">
+    <div class="modal-header">
+      <div class="modal-title" id="detail-title">Detalle del Ticket</div>
+      <button class="modal-close" onclick="closeModal('modal-detail')">×</button>
+    </div>
+    <div class="modal-body">
+      <div class="detail-grid">
+        <div class="detail-item">
+          <div class="detail-label">Estado</div>
+          <div id="detail-status"></div>
+        </div>
+        <div class="detail-item">
+          <div class="detail-label">Responsable</div>
+          <div class="detail-value" id="detail-assignee">—</div>
+        </div>
+        <div class="detail-item">
+          <div class="detail-label">Creado</div>
+          <div class="detail-value" id="detail-created">—</div>
+        </div>
+        <div class="detail-item">
+          <div class="detail-label">ID</div>
+          <div class="detail-value" style="font-family:var(--mono);font-size:12px" id="detail-id">—</div>
+        </div>
+      </div>
+      <div class="field">
+        <div class="detail-label">Descripción</div>
+        <div class="detail-desc" id="detail-desc">Sin descripción.</div>
+      </div>
+      <div class="field">
+        <div class="detail-label">Cambiar estado</div>
+        <div class="status-actions" id="detail-status-actions"></div>
+      </div>
+      <div class="field">
+        <div class="detail-label">Asignar responsable</div>
+        <div style="display:flex;gap:8px;margin-top:4px">
+          <select id="detail-assignee-select" style="flex:1;background:var(--surface2);border:1px solid var(--border);border-radius:8px;padding:8px 12px;color:var(--text);font-size:14px;outline:none;"></select>
+          <button class="btn btn-secondary btn-sm" onclick="reassignTicket()">Asignar</button>
+        </div>
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-ghost btn-sm" onclick="editFromDetail()">✏️ Editar</button>
+      <button class="btn btn-ghost" onclick="closeModal('modal-detail')">Cerrar</button>
+    </div>
+  </div>
+</div>
+
+<!-- ═══════════════ MODAL: Miembros ═════════════════════ -->
+<div class="modal-overlay" id="modal-members">
+  <div class="modal">
+    <div class="modal-header">
+      <div class="modal-title">Miembros del Proyecto</div>
+      <button class="modal-close" onclick="closeModal('modal-members')">×</button>
+    </div>
+    <div class="modal-body">
+      <div class="members-list" id="members-list"></div>
+      <div class="divider"></div>
+      <div class="field">
+        <label>Agregar miembro por ID de usuario</label>
+        <div class="add-member-row">
+          <input type="number" id="new-member-id" placeholder="ID del usuario" />
+          <button class="btn btn-primary btn-sm" onclick="addMember()">Agregar</button>
+        </div>
+        <span class="text-muted" style="margin-top:4px">El usuario debe estar registrado en el sistema.</span>
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-ghost" onclick="closeModal('modal-members')">Cerrar</button>
+    </div>
+  </div>
+</div>
+
+<script>
+/* ═══════════════════════════════════════════════════════════
+   CONFIGURACIÓN
+═══════════════════════════════════════════════════════════ */
+const API = 'http://localhost:3000/api';
+
+/* ═══════════════════════════════════════════════════════════
+   ESTADO GLOBAL
+═══════════════════════════════════════════════════════════ */
+let state = {
+  token: localStorage.getItem('token') || null,
+  user:  JSON.parse(localStorage.getItem('user') || 'null'),
+  currentProject: null,
+  currentTicket: null,
+  members: [],
+  tickets: [],
+};
+
+/* ═══════════════════════════════════════════════════════════
+   API HELPER
+═══════════════════════════════════════════════════════════ */
+async function api(method, path, body = null) {
+  const opts = {
+    method,
+    headers: {
+      'Content-Type': 'application/json',
+      ...(state.token ? { Authorization: `Bearer ${state.token}` } : {}),
+    },
+  };
+  if (body) opts.body = JSON.stringify(body);
+  const res = await fetch(API + path, opts);
+  const data = await res.json();
+  if (!res.ok) throw new Error(data.error || 'Error en la solicitud');
+  return data;
+}
+
+/* ═══════════════════════════════════════════════════════════
+   TOAST
+═══════════════════════════════════════════════════════════ */
+function toast(msg, type = 'info') {
+  const el = document.createElement('div');
+  el.className = `toast ${type}`;
+  const icons = { success: '✅', error: '❌', info: 'ℹ️' };
+  el.innerHTML = `<span>${icons[type] || ''}</span><span>${msg}</span>`;
+  document.getElementById('toast-container').appendChild(el);
+  setTimeout(() => el.remove(), 3500);
+}
+
+/* ═══════════════════════════════════════════════════════════
+   ROUTING / VISTAS
+═══════════════════════════════════════════════════════════ */
+function showView(id) {
+  document.querySelectorAll('.view').forEach(v => v.classList.remove('active'));
+  document.getElementById(id).classList.add('active');
+}
+function showPage(id) {
+  document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+  document.getElementById(id).classList.add('active');
+}
+function updateBreadcrumb(parts) {
+  document.getElementById('breadcrumb').innerHTML = parts
+    .map((p, i) => i === parts.length - 1
+      ? `<span class="crumb-active">${p}</span>`
+      : `<span>${p}</span><span class="sep">›</span>`)
+    .join('');
+}
+
+/* ═══════════════════════════════════════════════════════════
+   INIT
+═══════════════════════════════════════════════════════════ */
+function init() {
+  if (state.token && state.user) {
+    showView('view-app');
+    setUserUI();
+    loadProjects();
+  }
+}
+
+function setUserUI() {
+  document.getElementById('user-name').textContent = state.user.name;
+  document.getElementById('user-avatar').textContent = state.user.name.charAt(0).toUpperCase();
+}
+
+/* ═══════════════════════════════════════════════════════════
+   AUTH
+═══════════════════════════════════════════════════════════ */
+function switchTab(tab) {
+  document.querySelectorAll('.auth-tab').forEach((t, i) => {
+    t.classList.toggle('active', (i === 0) === (tab === 'login'));
+  });
+  document.getElementById('form-login').classList.toggle('active', tab === 'login');
+  document.getElementById('form-register').classList.toggle('active', tab === 'register');
+}
+
+async function handleLogin(e) {
+  e.preventDefault();
+  const btn = document.getElementById('btn-login');
+  btn.disabled = true;
+  btn.innerHTML = '<span class="spinner"></span> Entrando...';
+  try {
+    const data = await api('POST', '/auth/login', {
+      email: document.getElementById('login-email').value,
+      password: document.getElementById('login-pass').value,
+    });
+    saveSession(data);
+  } catch (err) {
+    toast(err.message, 'error');
+  } finally {
+    btn.disabled = false;
+    btn.textContent = 'Entrar';
+  }
+}
+
+async function handleRegister(e) {
+  e.preventDefault();
+  const btn = document.getElementById('btn-register');
+  btn.disabled = true;
+  btn.innerHTML = '<span class="spinner"></span> Creando cuenta...';
+  try {
+    const data = await api('POST', '/auth/register', {
+      name: document.getElementById('reg-name').value,
+      email: document.getElementById('reg-email').value,
+      password: document.getElementById('reg-pass').value,
+    });
+    saveSession(data);
+    toast('Cuenta creada exitosamente', 'success');
+  } catch (err) {
+    toast(err.message, 'error');
+  } finally {
+    btn.disabled = false;
+    btn.textContent = 'Crear cuenta';
+  }
+}
+
+function saveSession(data) {
+  state.token = data.token;
+  state.user  = data.user;
+  localStorage.setItem('token', data.token);
+  localStorage.setItem('user', JSON.stringify(data.user));
+  showView('view-app');
+  setUserUI();
+  loadProjects();
+}
+
+function handleLogout() {
+  state.token = null;
+  state.user  = null;
+  localStorage.removeItem('token');
+  localStorage.removeItem('user');
+  showView('view-auth');
+  switchTab('login');
+}
+
+/* ═══════════════════════════════════════════════════════════
+   PROYECTOS
+═══════════════════════════════════════════════════════════ */
+async function loadProjects() {
+  showPage('page-projects');
+  updateBreadcrumb(['Proyectos']);
+  const grid = document.getElementById('projects-grid');
+  grid.innerHTML = '<div class="text-muted">Cargando...</div>';
+  try {
+    const { projects } = await api('GET', '/projects');
+    renderProjects(projects);
+  } catch (err) {
+    toast(err.message, 'error');
+  }
+}
+
+function renderProjects(projects) {
+  const grid = document.getElementById('projects-grid');
+  grid.innerHTML = '';
+
+  projects.forEach(p => {
+    const card = document.createElement('div');
+    card.className = 'project-card';
+    card.innerHTML = `
+      <div class="project-card-name">${esc(p.name)}</div>
+      <div class="project-card-desc">${esc(p.description || 'Sin descripción')}</div>
+      <div class="project-card-meta">
+        <span>${formatDate(p.createdAt)}</span>
+        <div class="project-card-actions">
+          <button class="btn btn-ghost btn-sm" onclick="event.stopPropagation();openProjectModal(${JSON.stringify(p).replace(/"/g,'&quot;')})">✏️</button>
+        </div>
+      </div>
+    `;
+    card.addEventListener('click', () => openBoard(p));
+    grid.appendChild(card);
+  });
+
+  // Tarjeta nueva
+  const newCard = document.createElement('div');
+  newCard.className = 'project-new-card';
+  newCard.innerHTML = '<div class="icon-plus">+</div><span>Nuevo Proyecto</span>';
+  newCard.onclick = () => openProjectModal(null);
+  grid.appendChild(newCard);
+}
+
+function showProjects() {
+  state.currentProject = null;
+  loadProjects();
+}
+
+/* ── Modal Proyecto ── */
+let editingProject = null;
+function openProjectModal(project) {
+  editingProject = project;
+  document.getElementById('modal-project-title').textContent = project ? 'Editar Proyecto' : 'Nuevo Proyecto';
+  document.getElementById('btn-save-project').textContent   = project ? 'Guardar cambios' : 'Crear Proyecto';
+  document.getElementById('proj-name').value = project?.name || '';
+  document.getElementById('proj-desc').value = project?.description || '';
+  openModal('modal-project');
+}
+
+async function saveProject() {
+  const name = document.getElementById('proj-name').value.trim();
+  const description = document.getElementById('proj-desc').value.trim();
+  if (!name) return toast('El nombre es requerido', 'error');
+
+  const btn = document.getElementById('btn-save-project');
+  btn.disabled = true;
+  try {
+    if (editingProject) {
+      await api('PUT', `/projects/${editingProject.id}`, { name, description });
+      toast('Proyecto actualizado', 'success');
+    } else {
+      await api('POST', '/projects', { name, description });
+      toast('Proyecto creado', 'success');
+    }
+    closeModal('modal-project');
+    loadProjects();
+  } catch (err) {
+    toast(err.message, 'error');
+  } finally {
+    btn.disabled = false;
+  }
+}
+
+/* ═══════════════════════════════════════════════════════════
+   BOARD
+═══════════════════════════════════════════════════════════ */
+async function openBoard(project) {
+  state.currentProject = project;
+  document.getElementById('board-project-name').textContent = project.name;
+  document.getElementById('board-project-desc').textContent = project.description || '';
+  showPage('page-board');
+  updateBreadcrumb(['Proyectos', project.name]);
+  await Promise.all([loadTickets(), loadMembers()]);
+}
+
+async function loadTickets() {
+  try {
+    const { tickets } = await api('GET', `/projects/${state.currentProject.id}/tickets`);
+    state.tickets = tickets;
+    renderBoard(tickets);
+  } catch (err) {
+    toast(err.message, 'error');
+  }
+}
+
+async function loadMembers() {
+  try {
+    const { members } = await api('GET', `/projects/${state.currentProject.id}/members`);
+    state.members = members;
+    renderMembersBar(members);
+  } catch (err) { /* silencioso */ }
+}
+
+function renderBoard(tickets) {
+  [1, 2, 3].forEach(s => {
+    const col = document.getElementById(`col-${s}`);
+    const group = tickets.filter(t => t.status === s);
+    document.getElementById(`count-${s}`).textContent = group.length;
+    col.innerHTML = '';
+    if (!group.length) {
+      col.innerHTML = '<div class="empty-col">Sin tickets</div>';
+      return;
+    }
+    group.forEach(t => {
+      const card = document.createElement('div');
+      card.className = 'ticket-card';
+      card.innerHTML = `
+        <div class="ticket-card-title">${esc(t.title)}</div>
+        <div class="ticket-card-meta">
+          <span class="ticket-id">#${t.id}</span>
+          ${t.assignedUser
+            ? `<span class="ticket-assignee">👤 ${esc(t.assignedUser.name)}</span>`
+            : `<span class="ticket-unassigned">Sin responsable</span>`}
+        </div>
+      `;
+      card.onclick = () => openDetail(t);
+      col.appendChild(card);
+    });
+  });
+}
+
+function renderMembersBar(members) {
+  const bar = document.getElementById('members-bar');
+  bar.innerHTML = members.slice(0, 4).map(m =>
+    `<div class="member-chip" title="${esc(m.email)}">👤 ${esc(m.name)}</div>`
+  ).join('') + (members.length > 4 ? `<div class="member-chip">+${members.length - 4}</div>` : '');
+}
+
+/* ═══════════════════════════════════════════════════════════
+   TICKETS — CREAR / EDITAR
+═══════════════════════════════════════════════════════════ */
+let editingTicket = null;
+function openTicketModal(ticket = null) {
+  editingTicket = ticket;
+  document.getElementById('modal-ticket-title').textContent = ticket ? 'Editar Ticket' : 'Nuevo Ticket';
+  document.getElementById('btn-save-ticket').textContent   = ticket ? 'Guardar cambios' : 'Crear Ticket';
+  document.getElementById('ticket-title').value = ticket?.title || '';
+  document.getElementById('ticket-desc').value  = ticket?.description || '';
+
+  // Mostrar botón eliminar solo en edición
+  document.getElementById('btn-delete-ticket').style.display = ticket ? 'inline-flex' : 'none';
+
+  // Poblar select de responsables
+  const sel = document.getElementById('ticket-assignee');
+  sel.innerHTML = '<option value="">— Sin asignar —</option>';
+  state.members.forEach(m => {
+    const opt = document.createElement('option');
+    opt.value = m.id;
+    opt.textContent = m.name;
+    if (ticket?.assignedUserId === m.id) opt.selected = true;
+    sel.appendChild(opt);
+  });
+
+  closeModal('modal-detail');
+  openModal('modal-ticket');
+}
+
+async function saveTicket() {
+  const title = document.getElementById('ticket-title').value.trim();
+  const description = document.getElementById('ticket-desc').value.trim();
+  const assignedUserId = document.getElementById('ticket-assignee').value
+    ? parseInt(document.getElementById('ticket-assignee').value) : null;
+
+  if (!title) return toast('El título es requerido', 'error');
+
+  const btn = document.getElementById('btn-save-ticket');
+  btn.disabled = true;
+  try {
+    if (editingTicket) {
+      await api('PUT', `/projects/${state.currentProject.id}/tickets/${editingTicket.id}`, {
+        title, description, assignedUserId,
+      });
+      toast('Ticket actualizado', 'success');
+    } else {
+      await api('POST', `/projects/${state.currentProject.id}/tickets`, {
+        title, description, assignedUserId,
+      });
+      toast('Ticket creado', 'success');
+    }
+    closeModal('modal-ticket');
+    await loadTickets();
+  } catch (err) {
+    toast(err.message, 'error');
+  } finally {
+    btn.disabled = false;
+  }
+}
+
+async function deleteTicket() {
+  if (!editingTicket) return;
+  if (!confirm(`¿Eliminar el ticket "${editingTicket.title}"?`)) return;
+  try {
+    await api('DELETE', `/projects/${state.currentProject.id}/tickets/${editingTicket.id}`);
+    toast('Ticket eliminado', 'success');
+    closeModal('modal-ticket');
+    await loadTickets();
+  } catch (err) {
+    toast(err.message, 'error');
+  }
+}
+
+/* ═══════════════════════════════════════════════════════════
+   DETALLE TICKET
+═══════════════════════════════════════════════════════════ */
+const STATUS_LABELS = { 1: 'Pendiente', 2: 'En Progreso', 3: 'Completado' };
+const TRANSITIONS   = { 1: [2], 2: [1, 3], 3: [2] };
+
+function openDetail(ticket) {
+  state.currentTicket = ticket;
+  document.getElementById('detail-title').textContent    = ticket.title;
+  document.getElementById('detail-desc').textContent     = ticket.description || 'Sin descripción.';
+  document.getElementById('detail-id').textContent       = `#${ticket.id}`;
+  document.getElementById('detail-created').textContent  = formatDate(ticket.createdAt);
+  document.getElementById('detail-assignee').textContent = ticket.assignedUser?.name || '— Sin asignar —';
+  document.getElementById('detail-status').innerHTML     = `<span class="badge badge-${ticket.status}">${STATUS_LABELS[ticket.status]}</span>`;
+
+  // Botones de transición de estado
+  const actions = document.getElementById('detail-status-actions');
+  actions.innerHTML = '';
+  (TRANSITIONS[ticket.status] || []).forEach(next => {
+    const btn = document.createElement('button');
+    btn.className = 'btn btn-secondary btn-sm';
+    btn.textContent = `→ ${STATUS_LABELS[next]}`;
+    btn.onclick = () => changeStatus(ticket, next);
+    actions.appendChild(btn);
+  });
+  if (!TRANSITIONS[ticket.status]?.length) {
+    actions.innerHTML = '<span class="text-muted">No hay transiciones disponibles</span>';
+  }
+
+  // Select de reasignación
+  const sel = document.getElementById('detail-assignee-select');
+  sel.innerHTML = '<option value="">— Sin asignar —</option>';
+  state.members.forEach(m => {
+    const opt = document.createElement('option');
+    opt.value = m.id;
+    opt.textContent = m.name;
+    if (ticket.assignedUserId === m.id) opt.selected = true;
+    sel.appendChild(opt);
+  });
+
+  openModal('modal-detail');
+}
+
+async function changeStatus(ticket, newStatus) {
+  try {
+    await api('PATCH', `/projects/${state.currentProject.id}/tickets/${ticket.id}/status`, {
+      status: newStatus,
+    });
+    toast(`Estado cambiado a "${STATUS_LABELS[newStatus]}"`, 'success');
+    closeModal('modal-detail');
+    await loadTickets();
+  } catch (err) {
+    toast(err.message, 'error');
+  }
+}
+
+async function reassignTicket() {
+  const userId = document.getElementById('detail-assignee-select').value;
+  const assignedUserId = userId ? parseInt(userId) : null;
+  try {
+    if (assignedUserId) {
+      await api('PATCH', `/projects/${state.currentProject.id}/tickets/${state.currentTicket.id}/assign`, {
+        userId: assignedUserId,
+      });
+    } else {
+      await api('PUT', `/projects/${state.currentProject.id}/tickets/${state.currentTicket.id}`, {
+        assignedUserId: null,
+      });
+    }
+    toast('Responsable actualizado', 'success');
+    closeModal('modal-detail');
+    await loadTickets();
+  } catch (err) {
+    toast(err.message, 'error');
+  }
+}
+
+function editFromDetail() {
+  openTicketModal(state.currentTicket);
+}
+
+/* ═══════════════════════════════════════════════════════════
+   MIEMBROS
+═══════════════════════════════════════════════════════════ */
+async function openMembersModal() {
+  renderMembersList();
+  openModal('modal-members');
+}
+
+function renderMembersList() {
+  const list = document.getElementById('members-list');
+  list.innerHTML = state.members.map(m => `
+    <div class="member-row">
+      <div class="member-info">
+        <span>${esc(m.name)}</span>
+        <span class="member-email">${esc(m.email)}</span>
+      </div>
+      <span class="text-muted" style="font-family:var(--mono);font-size:12px">ID: ${m.id}</span>
+    </div>
+  `).join('');
+}
+
+async function addMember() {
+  const userId = parseInt(document.getElementById('new-member-id').value);
+  if (!userId) return toast('Ingresá un ID válido', 'error');
+  try {
+    await api('POST', `/projects/${state.currentProject.id}/members`, { userId });
+    toast('Miembro agregado', 'success');
+    document.getElementById('new-member-id').value = '';
+    await loadMembers();
+    renderMembersList();
+  } catch (err) {
+    toast(err.message, 'error');
+  }
+}
+
+/* ═══════════════════════════════════════════════════════════
+   UTILIDADES DE MODALES
+═══════════════════════════════════════════════════════════ */
+function openModal(id) {
+  document.getElementById(id).classList.add('open');
+}
+function closeModal(id) {
+  document.getElementById(id).classList.remove('open');
+}
+// Cerrar al click fuera
+document.querySelectorAll('.modal-overlay').forEach(overlay => {
+  overlay.addEventListener('click', e => {
+    if (e.target === overlay) overlay.classList.remove('open');
+  });
+});
+
+/* ═══════════════════════════════════════════════════════════
+   HELPERS
+═══════════════════════════════════════════════════════════ */
+function esc(str) {
+  if (!str) return '';
+  return String(str)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;');
+}
+function formatDate(iso) {
+  if (!iso) return '—';
+  return new Date(iso).toLocaleDateString('es-ES', { day: '2-digit', month: 'short', year: 'numeric' });
+}
+
+/* ── Arrancar ── */
+init();
+</script>
+</body>
+</html>
